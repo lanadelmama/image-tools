@@ -512,6 +512,15 @@ transition: border-color 0.15s;
       @media (max-width: 380px) { .stepper li { font-size: 12px; padding: 8px 6px; gap: 6px; } }
     </style>
 
+<style>
+      .field textarea { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 72px; width: 100%; resize: vertical; }
+      .field select { font: inherit; font-size: 16px; min-height: 44px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; width: 100%; }
+      .field input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 44px; }
+      .field output { font-weight: 700; color: var(--accent); }
+      .field .lbl { display: block; line-height: 1.4; }
+      .opt { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; }
+      .opt input { width: 20px; height: 20px; accent-color: var(--accent); }
+    </style>
 </head>
 
 <body>
@@ -565,10 +574,29 @@ transition: border-color 0.15s;
         <p class="settings-tip">Changes update the result automatically.</p>
         <div class="settings-group">
           <h3>Caption</h3>
-          <label class="field">Caption
-            <input id="caption" type="text" placeholder="Type something">
+          <label class="field">Text
+            <textarea id="caption" rows="2" placeholder="Type something (press Enter for a new line)"></textarea>
             <span class="hint">Leave empty to add only a border.</span>
           </label>
+          <div class="row2">
+            <label class="field">Font
+              <select id="font">
+                <option value="sans" selected>Clean sans</option>
+                <option value="serif">Serif</option>
+                <option value="mono">Typewriter</option>
+                <option value="impact">Bold poster (Impact)</option>
+                <option value="comic">Comic</option>
+                <option value="script">Handwritten</option>
+              </select>
+            </label>
+            <label class="field">Align
+              <select id="align">
+                <option value="left">Left</option>
+                <option value="centre" selected>Centre</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+          </div>
           <div class="row2">
             <label class="field">Position
               <select id="pos">
@@ -578,8 +606,12 @@ transition: border-color 0.15s;
                 <option value="custom">Free (place anywhere)</option>
               </select>
             </label>
-            <label class="field">Text size (% of height)
-              <input id="size" type="number" min="4" max="50" value="12">
+            <label class="field">Line spacing
+              <select id="lineSpacing">
+                <option value="0.9">Tight</option>
+                <option value="1.15" selected>Normal</option>
+                <option value="1.5">Loose</option>
+              </select>
             </label>
           </div>
           <div class="row2" id="customBox" hidden>
@@ -591,11 +623,42 @@ transition: border-color 0.15s;
             </label>
           </div>
           <p class="hint" id="customHint" hidden>Tap or click the picture to put the text exactly where you tap.</p>
+          <label class="field"><span class="lbl">Text size: <output id="sizeOut">18</output>% of the picture height</span>
+            <input id="size" type="range" min="2" max="40" value="18">
+          </label>
+          <label class="opt"><input id="bold" type="checkbox" checked> Bold</label>
+          <label class="opt"><input id="italic" type="checkbox"> Italic</label>
+          <label class="opt"><input id="upper" type="checkbox"> ALL CAPITALS</label>
+        </div>
+        <div class="settings-group">
+          <h3>Outline and shadow</h3>
+          <label class="field"><span class="lbl">Outline thickness: <output id="outlineOut">20</output>% of the text size</span>
+            <input id="outline" type="range" min="0" max="60" value="20">
+          </label>
+          <label class="opt"><input id="shadow" type="checkbox"> Drop shadow</label>
+          <span class="hint">An outline and shadow keep text readable on busy pictures.</span>
+        </div>
+        <div class="settings-group">
+          <h3>Background box</h3>
+          <label class="field">Box style
+            <select id="boxStyle">
+              <option value="none" selected>None</option>
+              <option value="solid">Solid box</option>
+              <option value="rounded">Rounded box</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Box opacity: <output id="boxOpacityOut">60</output>%</span>
+            <input id="boxOpacity" type="range" min="0" max="100" value="60">
+          </label>
         </div>
         <div class="settings-group">
           <h3>Colours</h3>
           <div class="row2">
             <label class="field">Text colour<input id="textColor" type="color" value="#ffffff"></label>
+            <label class="field">Outline colour<input id="outlineColor" type="color" value="#000000"></label>
+          </div>
+          <div class="row2">
+            <label class="field">Box colour<input id="boxColor" type="color" value="#000000"></label>
             <label class="field">Border colour<input id="borderColor" type="color" value="#000000"></label>
           </div>
         </div>
@@ -1471,126 +1534,120 @@ refresh: schedule
 <script>
 
 Ez.register({
+  process(src) {
+    const [sw, sh] = Ez.size(src);
+    const b = Math.max(0, Math.round(Ez.num("border", 0)));
+    const W = sw + 2 * b, H = sh + 2 * b;
+    const text = Ez.str("caption", "").replace(/\r/g, "");
+    const pos = Ez.str("pos", "bottom");
+    const align = Ez.str("align", "centre");
+    const pct = Math.min(40, Math.max(2, Ez.num("size", 18)));
+    const family = {
+      sans: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif',
+      serif: 'Georgia, "Times New Roman", serif',
+      mono: '"Courier New", ui-monospace, monospace',
+      impact: 'Impact, "Arial Narrow Bold", "Arial Black", sans-serif',
+      comic: '"Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive',
+      script: '"Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive'
+    }[Ez.str("font", "sans")] || "sans-serif";
+    const bold = Ez.chk("bold"), italic = Ez.chk("italic"), upper = Ez.chk("upper");
+    const lineK = Math.max(0.8, Ez.num("lineSpacing", 1.15));
+    const outline = Math.max(0, Ez.num("outline", 20)) / 100;
+    const shadow = Ez.chk("shadow");
+    const boxStyle = Ez.str("boxStyle", "none");
+    const boxAlpha = Math.min(100, Math.max(0, Ez.num("boxOpacity", 60))) / 100;
+    const color = Ez.str("textColor", "#ffffff");
+    const outlineColor = Ez.str("outlineColor", "#000000");
+    const boxColor = Ez.str("boxColor", "#000000");
+    const borderColor = Ez.str("borderColor", "#000000");
+    const cx = Math.min(100, Math.max(0, Ez.num("customX", 50)));
+    const cy = Math.min(100, Math.max(0, Ez.num("customY", 85)));
+    const lines = text.trim() ? text.split("\n").map(t => (upper ? t.toUpperCase() : t)) : [];
+    const hex = h => {
+      const v = h.replace("#", "");
+      return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
+    };
+    const frames = src.frames.map(f => {
+      const c = Ez.canvas(W, H);
+      const x = c.getContext("2d");
+      if (b) { x.fillStyle = borderColor; x.fillRect(0, 0, W, H); }
+      x.drawImage(f.src, b, b, sw, sh);
+      if (!lines.length) return { canvas: c, ms: f.ms };
 
-process(src) {
+      // pick the largest size that fits the widest line
+      let px = Math.max(6, Math.round(H * pct / 100));
+      const fontFor = n => `${italic ? "italic " : ""}${bold ? "bold " : ""}${n}px ${family}`;
+      const widest = n => { x.font = fontFor(n); return Math.max(...lines.map(t => x.measureText(t).width)); };
+      while (px > 6 && widest(px) > W * 0.92) px--;
+      x.font = fontFor(px);
+      const lineH = px * lineK;
+      const blockH = lineH * lines.length;
+      const pad = px * 0.35;
 
-const [sw, sh] = Ez.size(src);
+      let top;
+      if (pos === "top") top = pad + b;
+      else if (pos === "centre") top = H / 2 - blockH / 2;
+      else if (pos === "custom") top = H * cy / 100 - blockH / 2;
+      else top = H - blockH - pad - b;
 
-const b = Math.max(0, Math.round(Ez.num("border", 0)));
+      let ax, tAlign;
+      if (pos === "custom") { ax = W * cx / 100; }
+      else if (align === "left") { ax = pad + b; }
+      else if (align === "right") { ax = W - pad - b; }
+      else { ax = W / 2; }
+      tAlign = pos === "custom" ? (align === "left" ? "left" : align === "right" ? "right" : "center") : align;
+      if (pos !== "custom" && align === "centre") tAlign = "center";
+      if (pos === "custom" && align === "centre") tAlign = "center";
 
-const W = sw + 2 * b;
+      // background box behind the whole block
+      if (boxStyle !== "none") {
+        const widestPx = widest(px);
+        const bw = widestPx + px * 0.9, bh = blockH + px * 0.5;
+        let bx = tAlign === "left" ? ax - px * 0.45 : tAlign === "right" ? ax - widestPx - px * 0.45 : ax - bw / 2;
+        if (tAlign === "left" && pos !== "custom") bx = ax - px * 0.45;
+        const [r, g, bl] = hex(boxColor);
+        x.fillStyle = `rgba(${r},${g},${bl},${boxAlpha})`;
+        const by = top - px * 0.25;
+        if (boxStyle === "rounded" && x.roundRect) { x.beginPath(); x.roundRect(bx, by, bw, bh, px * 0.35); x.fill(); }
+        else x.fillRect(bx, by, bw, bh);
+      }
 
-const H = sh + 2 * b;
+      x.textAlign = tAlign;
+      x.textBaseline = "middle";
+      x.lineJoin = "round";
+      x.lineWidth = Math.max(0, px * outline);
+      x.strokeStyle = outlineColor;
+      x.fillStyle = color;
+      if (shadow) { x.shadowColor = "rgba(0,0,0,0.6)"; x.shadowBlur = px * 0.18; x.shadowOffsetY = px * 0.08; }
+      lines.forEach((t, i) => {
+        const y = top + lineH * (i + 0.5);
+        if (x.lineWidth > 0) x.strokeText(t, ax, y);
+        x.fillText(t, ax, y);
+      });
+      x.shadowColor = "transparent";
+      return { canvas: c, ms: f.ms };
+    });
 
-const caption = Ez.str("caption", "").trim();
-
-const pos = Ez.str("pos", "bottom");
-
-const pct = Math.max(4, Ez.num("size", 12));
-
-const color = Ez.str("textColor", "#ffffff");
-
-const borderColor = Ez.str("borderColor", "#000000");
-
-const cx = Math.min(100, Math.max(0, Ez.num("customX", 50)));
-
-const cy = Math.min(100, Math.max(0, Ez.num("customY", 85)));
-
-const frames = src.frames.map(f => {
-
-const c = Ez.canvas(W, H);
-
-const x = c.getContext("2d");
-
-if (b) {
-
-x.fillStyle = borderColor;
-
-x.fillRect(0, 0, W, H);
-
-}
-
-x.drawImage(f.src, b, b, sw, sh);
-
-if (caption) {
-
-let px = Math.max(8, Math.round(H * pct / 100));
-
-x.font = `bold ${px}px system-ui, sans-serif`;
-
-while (x.measureText(caption).width > W * 0.92 && px > 8) {
-
-px--;
-
-x.font = `bold ${px}px system-ui, sans-serif`;
-
-}
-
-let tx = W / 2;
-
-let ty;
-
-if (pos === "top") {
-
-ty = px * 0.9 + b;
-
-} else if (pos === "centre") {
-
-ty = H / 2;
-
-} else if (pos === "custom") {
-
-tx = W * cx / 100;
-
-ty = H * cy / 100;
-
-} else {
-
-ty = H - px * 0.9 - b;
-
-}
-
-x.textAlign = "center";
-
-x.textBaseline = "middle";
-
-x.lineJoin = "round";
-
-x.lineWidth = Math.max(2, px / 5);
-
-x.strokeStyle = "#000000";
-
-x.fillStyle = color;
-
-x.strokeText(caption, tx, ty);
-
-x.fillText(caption, tx, ty);
-
-}
-
-return { canvas: c, ms: f.ms };
-
+    const checks = [];
+    if (b) checks.push([true, `${b} px border added`]);
+    if (lines.length) {
+      const where = pos === "custom" ? `at ${Math.round(cx)}% across, ${Math.round(cy)}% down` : `at the ${pos}`;
+      checks.push([true, `${lines.length > 1 ? lines.length + " lines" : "Caption"} ${where}`]);
+    }
+    if (!b && !lines.length) checks.push([false, "Add a caption or a border first"]);
+    return { frames, checks };
+  }
 });
 
-const checks = [];
-
-if (b) checks.push([true, `${b} px border added`]);
-
-if (caption) {
-
-const where = pos === "custom" ? `at ${Math.round(cx)}% across, ${Math.round(cy)}% down` : `at the ${pos}`;
-
-checks.push([true, `Caption "${caption}" ${where}`]);
-
-}
-
-if (!b && !caption) checks.push([false, "Add a caption or a border first"]);
-
-return { frames, checks };
-
-}
-
-});
+const linkOut = (inputId, outId) => {
+  const el = document.getElementById(inputId), out = document.getElementById(outId);
+  const show = () => { out.textContent = el.value; };
+  el.addEventListener("input", show);
+  show();
+};
+linkOut("size", "sizeOut");
+linkOut("outline", "outlineOut");
+linkOut("boxOpacity", "boxOpacityOut");
 
 const posSel = document.getElementById("pos");
 
