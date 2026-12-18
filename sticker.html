@@ -521,12 +521,14 @@
             <h3>Smoothness</h3>
             <label class="field">Frames per second (animated only)
               <select id="fps">
+                <option value="60">Fastest, up to 60 fps</option>
+                <option value="30">Very smooth, up to 30 fps</option>
                 <option value="25">Smoothest, up to 25 fps</option>
                 <option value="20" selected>Smooth, up to 20 fps</option>
                 <option value="15">Balanced, up to 15 fps</option>
                 <option value="10">Smallest file, up to 10 fps</option>
               </select>
-              <span class="hint">Discord stickers must stay under 512 KB. The tool lowers the frame rate to fit.</span>
+              <span class="hint">Discord stickers must stay under 512 KB. The tool lowers the frame rate to fit. Higher rates only look smoother if the source has that many frames.</span>
             </label>
           </div>
         </div>
@@ -878,18 +880,22 @@
         const frames = source.frames;
         const total = frames.reduce((s, f) => s + f.ms, 0);
         const end = total;
-        const step = Math.round(intervalMs);
+        // fractional step: frame delays alternate between whole milliseconds,
+        // so e.g. 60 fps (16.67 ms) averages out exactly
         const list = [];
         let i = 0;
         let start = 0;
-        for (let t = 0; t < end - 1; t += step) {
+        let sum = 0;
+        for (let t = 0; t < end - 1; t += intervalMs) {
           while (i < frames.length - 1 && start + frames[i].ms <= t) {
             start += frames[i].ms;
             i++;
           }
-          list.push({ idx: i, ms: step });
+          const ms = Math.max(1, Math.round(t + intervalMs) - Math.round(t));
+          list.push({ idx: i, ms });
+          sum += ms;
         }
-        return { list, total: list.length * step };
+        return { list, total: sum };
       }
 
       function row(ok, text) {
@@ -993,7 +999,7 @@
                 break;
               interval *= 1.25;
             }
-            const shownFps = 1000 / Math.round(interval);
+            const shownFps = 1000 / interval;
             checks.push(
               row(
                 true,
