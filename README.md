@@ -4,7 +4,7 @@
 
 <br/>
 
-**[ open the toolbox ](https://pinkyussp.github.io/image-tools/)**
+**[ open the toolbox ](https://lanadelmama.github.io/image-tools/)**
 
 a collection of handy image utilities, all in one place.
 
@@ -84,7 +84,7 @@ See the repository's license file for usage and redistribution terms.
 
 <img src="https://capsule-render.vercel.app/api?type=rect&color=1C1B24&height=65&section=footer&text=less%20fuss%2C%20better%20images.&fontSize=16&fontColor=A9A3C7" width="100%" />
 
-<sub>built with care ♡ by <a href="https://github.com/pinkyussp">pinkyussp</a></sub>
+<sub>built with care ♡ by <a href="https://github.com/lanadelmama">lanadelmama</a></sub>
 
 </div>
 
