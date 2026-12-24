@@ -530,6 +530,8 @@
               </select>
               <span class="hint">Discord stickers must stay under 512 KB. The tool lowers the frame rate to fit. Higher rates only look smoother if the source has that many frames.</span>
             </label>
+            <label class="opt"><input id="smooth" type="checkbox" checked> Blend between frames for smoother motion</label>
+            <span class="hint">A GIF only has the frames it was saved with, so a 10 fps GIF moves at 10 fps. Blending creates in-between frames so higher rates look smoother. Very fast motion can look a little blurry.</span>
           </div>
         </div>
         <div class="settings-group">
@@ -892,10 +894,19 @@
             i++;
           }
           const ms = Math.max(1, Math.round(t + intervalMs) - Math.round(t));
-          list.push({ idx: i, ms });
+          const frac = Math.min(1, Math.max(0, (t - start) / frames[i].ms));
+          const next = Math.min(frames.length - 1, i + 1);
+          list.push({ idx: i, next, w: next === i ? 0 : frac, ms });
           sum += ms;
         }
         return { list, total: sum };
+      }
+
+      function mixPixels(a, b, w) {
+        const out = new Uint8ClampedArray(a.length);
+        const k = 1 - w;
+        for (let p = 0; p < a.length; p++) out[p] = a[p] * k + b[p] * w;
+        return out;
       }
 
       function row(ok, text) {
@@ -984,7 +995,12 @@
             let seq;
             while (true) {
               seq = sampleAt(interval);
-              const pixels = seq.list.map((f) => rgbaOf(f.idx));
+              const blendOn = document.getElementById("smooth").checked;
+              const pixels = seq.list.map((f) =>
+                blendOn && f.w > 0.001
+                  ? mixPixels(rgbaOf(f.idx), rgbaOf(f.next), f.w)
+                  : rgbaOf(f.idx),
+              );
               if (my !== runId) return;
               const colors = makePalette(
                 [...new Set(seq.list.map((f) => f.idx))].map(rgbaOf),
@@ -1009,6 +1025,12 @@
             checks.push(
               row(true, `Length ${(seq.total / 1000).toFixed(1)} s`),
             );
+            const srcFps = 1000 / (source.frames.reduce((t, f) => t + f.ms, 0) / source.frames.length);
+            if (document.getElementById("smooth").checked && seq.list.some((f) => f.w > 0.001)) {
+              checks.push(row(true, `In-between frames blended (your file has about ${srcFps.toFixed(0)} real frames per second)`));
+            } else if (srcFps < wantedFps - 1) {
+              checks.push(row(false, `Your file only has about ${srcFps.toFixed(0)} real frames per second. Tick the blend option for smoother motion.`));
+            }
             if (Math.round(interval) > Math.round(startInterval)) {
               checks.push(
                 row(
